@@ -46,8 +46,10 @@ jobs:
             git clone --depth 1 -b "$EDK2_TAG" https://github.com/tianocore/edk2.git edk2
           fi
           cd edk2
-          git submodule update --init --depth 1 -- BaseTools/Source/C || true
-          git log -1 --oneline
+          # 注意：必须拉全部子模块。只拉 BaseTools 会导致
+          # MdePkg.dec 引用的 MipiSysTLib/mipisyst 目录缺失，build 直接报 000E。
+          git submodule update --init --depth 1
+          git submodule status | head -20
 
       - name: 编译 BaseTools
         run: make -C edk2/BaseTools -j"$(nproc)"
