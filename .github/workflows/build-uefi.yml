@@ -46,23 +46,27 @@ jobs:
             git clone --depth 1 -b "$EDK2_TAG" https://github.com/tianocore/edk2.git edk2
           fi
           cd edk2
-          # 只拉真正需要的子模块：
-          #  - MipiSysTLib/mipisyst  MdePkg.dec 引用，缺了直接 000E
-          #  - BrotliCompress/brotli BaseTools 编译要用
-          #  - BaseFdtLib/libfdt     ArmVirt 的 FDT 支持
-          #  - ArmSoftFloatLib/berkeley-softfloat-3  ArmPkg 浮点软实现
-          # 注意：不要用 `--init` 拉全部，UnitTestFrameworkPkg 的 subhook 仓库已失效，
-          #       会让 git 去要用户名，整步失败（GIT_TERMINAL_PROMPT=0 保证快速失败）。
+          # 逐个拉子模块并允许失败：UnitTestFrameworkPkg 的 subhook 仓库已失效，
+          # 整体 `git submodule update --init` 会因为它去要用户名而整步失败。
+          # GIT_TERMINAL_PROMPT=0 保证遇到 404 立即退出，不挂住。
           export GIT_TERMINAL_PROMPT=0
-          for sm in \
+          git config -f .gitmodules --get-regexp '^submodule\..*\.path$' | awk '{print $2}' > /tmp/subs.txt
+          echo "submodules: $(wc -l < /tmp/subs.txt)"
+          while read -r sm; do
+            if git submodule update --init --depth 1 -- "$sm" >/dev/null 2>&1; then
+              echo "  ok   $sm"
+            else
+              echo "  skip $sm"
+            fi
+          done < /tmp/subs.txt
+          # 构建真正依赖的三个，缺了必须报错
+          for must in \
             BaseTools/Source/C/BrotliCompress/brotli \
+            MdeModulePkg/Library/BrotliCustomDecompressLib/brotli \
             MdePkg/Library/BaseFdtLib/libfdt \
-            MdePkg/Library/MipiSysTLib/mipisyst \
-            ArmPkg/Library/ArmSoftFloatLib/berkeley-softfloat-3 ; do
-            git submodule update --init --depth 1 -- "$sm" || echo "WARN: $sm 拉取失败"
+            MdePkg/Library/MipiSysTLib/mipisyst ; do
+            test -d "$must" && echo "present: $must" || { echo "MISSING: $must"; exit 1; }
           done
-          git submodule status | head -20
-          ls MdePkg/Library/MipiSysTLib/mipisyst | head -3
 
       - name: 编译 BaseTools
         run: make -C edk2/BaseTools -j"$(nproc)"
