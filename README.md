@@ -55,6 +55,20 @@ build -a AARCH64 -t GCC5 -p ArmVirtPkg/ArmVirtQemuKernel.dsc -b DEBUG
 替换顺序：`ArmPlatformLib`（内存映射）→ `SerialPortLib`（GENI UART）→ GIC/timer PCD → 重定位。
 详见方案文档第 4 节。
 
+## 用 GitHub Actions 编译（不需要本地工具链）
+
+推上去就会编：`.github/workflows/build-uefi.yml` 在 `ubuntu-22.04` 上装 `gcc-aarch64-linux-gnu` + `acpica-tools`，
+编 EDK2 `ArmVirtQemuKernel`（AArch64 / PrePi），再用 `tools/bootimg.py` 打成 `boot-uefi.img`，
+两个文件都作为 artifact 上传（`monaco-uefi-debug`）。也可以在 Actions 页面手动 `Run workflow`。
+
+```bash
+git remote add origin git@github.com:<你的账号>/watch2-uefi.git
+git push -u origin main
+```
+
+> 不要把 token 写进 url、脚本或 workflow。私有仓库用 `gh auth login` 或 credential helper，
+> 公开仓库 Actions 免费。workflow 里也不需要任何 secret。
+
 ## 已核实与未核实
 
 - 已核实：解锁方式、分区尺寸与 header v4、`fastboot boot` 不支持、刷坏 recovery 变砖的实例（见方案文档第 2 节来源）
