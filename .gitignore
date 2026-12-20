@@ -1,0 +1,19 @@
+# 构建产物
+out/
+build/
+edk2/Build/
+*.fd
+*.efi
+*.img
+
+# 工具下载 / 临时
+tools/bin/
+dump/
+__pycache__/
+*.pyc
+
+# 密钥：任何情况下不要把 token、私钥、签名材料提交进仓库
+*.pem
+*.p12
+*.keystore
+.env

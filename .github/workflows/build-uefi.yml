@@ -1,0 +1,84 @@
+name: build-uefi
+
+# 在 GitHub 的 runner 上编译 EDK2（AArch64 / PrePi），并打成 boot.img。
+# 这样就不需要本地 AArch64 工具链。
+#
+# 触发：push 到 main，或在 Actions 页面点 "Run workflow"。
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "docs/**"
+      - "**/*.md"
+  workflow_dispatch:
+
+env:
+  EDK2_TAG: edk2-stable202405
+  GCC5_AARCH64_PREFIX: aarch64-linux-gnu-
+
+jobs:
+  firmware:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: 安装工具链
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential python3 uuid-dev acpica-tools \
+            gcc-aarch64-linux-gnu binutils-aarch64-linux-gnu
+          aarch64-linux-gnu-gcc --version | head -1
+          iasl -v | head -2
+
+      - name: 缓存 EDK2 源码
+        uses: actions/cache@v4
+        with:
+          path: edk2
+          key: edk2-${{ env.EDK2_TAG }}-v1
+
+      - name: 获取 EDK2
+        run: |
+          if [ ! -d edk2/.git ]; then
+            git clone --depth 1 -b "$EDK2_TAG" https://github.com/tianocore/edk2.git edk2
+          fi
+          cd edk2
+          git submodule update --init --depth 1 -- BaseTools/Source/C || true
+          git log -1 --oneline
+
+      - name: 编译 BaseTools
+        run: make -C edk2/BaseTools -j"$(nproc)"
+
+      - name: 编译固件（ArmVirtQemuKernel = PrePi 架构模板）
+        run: |
+          cd edk2
+          # shellcheck disable=SC1091
+          . ./edksetup.sh BaseTools
+          build -a AARCH64 -t GCC5 -b DEBUG \
+                -p ArmVirtPkg/ArmVirtQemuKernel.dsc \
+                -n "$(nproc)" \
+                -D FIRMWARE_VER=monaco-stage0
+          ls -lh Build/ArmVirtQemuKernel-AARCH64/DEBUG_GCC5/FV/
+
+      - name: 打成 boot.img（header v4）
+        run: |
+          mkdir -p out
+          FD=edk2/Build/ArmVirtQemuKernel-AARCH64/DEBUG_GCC5/FV/QEMU_EFI.fd
+          python3 tools/bootimg.py pack \
+            --kernel "$FD" \
+            --cmdline "console=ttyMSM0,115200n8" \
+            -o out/boot-uefi.img
+          python3 tools/bootimg.py info out/boot-uefi.img
+
+      - name: 上传产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: monaco-uefi-debug
+          if-no-files-found: error
+          path: |
+            edk2/Build/ArmVirtQemuKernel-AARCH64/DEBUG_GCC5/FV/QEMU_EFI.fd
+            out/boot-uefi.img
+            edk2/Build/ArmVirtQemuKernel-AARCH64/DEBUG_GCC5/FV/*.fd
