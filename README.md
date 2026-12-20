@@ -1,6 +1,6 @@
-# watch2-uefi
 
-给 **OnePlus Watch 2（OPWWE231 / Snapdragon W5+ Gen 1 "monaco"）** 移植 UEFI 固件的起点工程。
+
+给 **OPPO WATCH X2（OWw251 / Snapdragon W5+ Gen 1 "monaco"）** 移植 UEFI 固件的起点工程。
 
 这一版是 **stage 0：方案 + 脚手架**，不是可刷的固件。真正能点亮的固件要等 M1（调试通道）打通之后才有意义 —— 方案细节见 [`docs/porting-plan.md`](docs/porting-plan.md)。
 
